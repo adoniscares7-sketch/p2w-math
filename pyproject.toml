@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p2w-math"
+version = "1.0.0"
+description = "Open-source sports-betting math: devig waterfall, EV scorer, quarter-Kelly, line shopper. Used in production by Play 2 Win AI."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Play 2 Win AI", email = "team@play2win.ai" },
+]
+keywords = [
+    "sports-betting",
+    "devig",
+    "kelly-criterion",
+    "expected-value",
+    "closing-line-value",
+    "nba",
+    "odds",
+    "moneyline",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-cov>=4"]
+line_shopper = []
+
+[project.scripts]
+p2w-line-shopper = "p2w_math.line_shopper:main"
+
+[project.urls]
+Homepage = "https://play2win.ai"
+Repository = "https://github.com/play2win-ai/p2w-math"
+Documentation = "https://play2win.ai/blog"
+Issues = "https://github.com/play2win-ai/p2w-math/issues"
+
+[tool.setuptools.packages.find]
+include = ["p2w_math*"]
+exclude = ["tests*", "examples*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

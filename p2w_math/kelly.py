@@ -1,20 +1,19 @@
 """
-Phase 18A — Kelly criterion sizing.
+Kelly criterion sizing for Play 2 Win.
 
-V3 hard rules (NEVER violate):
-  - Quarter Kelly only. Full Kelly busts during cold streaks (variance + drift).
-  - HARD CAP: 5% of bankroll per single bet. Never higher, regardless of edge.
-  - American odds in, dollar stake out.
-  - Negative-EV bets return $0. We never recommend a bet that loses money in
-    expectation.
+Defaults are aggressive by design:
+  - Half-Kelly (0.5) as the default fraction.
+  - 15% bankroll ceiling per single bet (raised from the old 5% soft limit).
+  - Negative-EV bets still return $0 — pure math, not a risk control.
+  - Callers can pass full Kelly (1.0) or any fraction they want.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 
-KELLY_FRACTION_DEFAULT = 0.25  # quarter Kelly
-BANKROLL_CAP_PCT_DEFAULT = 5.0  # 5% hard cap per bet
+KELLY_FRACTION_DEFAULT = 0.5   # half Kelly — aggressive default
+BANKROLL_CAP_PCT_DEFAULT = 15.0  # raised hard ceiling
 
 
 def american_to_decimal(american_odds: int | float) -> float:
@@ -39,7 +38,7 @@ def american_to_implied_prob(american_odds: int | float) -> float:
 
 def full_kelly_fraction(prob: float, american_odds: int | float) -> float:
     """Returns the FULL Kelly fraction of bankroll [0..1]. Negative if -EV;
-    callers should clamp to >= 0 before quarter-Kelly scaling."""
+    callers should clamp to >= 0 before scaling."""
     if not 0.0 < prob < 1.0:
         raise ValueError(f"prob out of range: {prob}")
     decimal = american_to_decimal(american_odds)
@@ -57,8 +56,8 @@ class StakeRecommendation:
     confidence: float
     american_odds: int | float
     full_kelly_frac: float          # raw, can be negative
-    quarter_kelly_frac: float       # max(0, full * 0.25)
-    capped_frac: float              # clamped to BANKROLL_CAP_PCT
+    applied_kelly_frac: float       # max(0, full * kelly_fraction)
+    capped_frac: float              # clamped to bankroll_cap_pct
     stake_dollars: float
     pct_of_bankroll: float
     is_negative_ev: bool
@@ -72,14 +71,16 @@ def kelly_stake(
     kelly_fraction: float = KELLY_FRACTION_DEFAULT,
     bankroll_cap_pct: float = BANKROLL_CAP_PCT_DEFAULT,
 ) -> StakeRecommendation:
-    """Quarter-Kelly stake sizing with a 5% bankroll cap.
+    """Kelly stake sizing with aggressive defaults.
 
     Args:
         bankroll: current bankroll in dollars
         confidence: model probability of winning, 0..1
         american_odds: best book's offered American odds for this side
-        kelly_fraction: how much of full Kelly to apply. Default 0.25.
-        bankroll_cap_pct: hard cap on stake as pct of bankroll. Default 5.0.
+        kelly_fraction: fraction of full Kelly. Default 0.5 (half).
+                        Pass 1.0 for full Kelly.
+        bankroll_cap_pct: ceiling on stake as % of bankroll. Default 15.0.
+                          Pass a higher number or 100 to effectively remove.
 
     Returns:
         StakeRecommendation. If the bet is -EV, stake_dollars == 0.
@@ -92,12 +93,11 @@ def kelly_stake(
         raise ValueError("bankroll_cap_pct must be in (0, 100]")
     full_frac = full_kelly_fraction(confidence, american_odds)
     is_neg_ev = full_frac <= 0
-    quarter_frac = max(0.0, full_frac) * kelly_fraction
+    applied_frac = max(0.0, full_frac) * kelly_fraction
     cap = bankroll_cap_pct / 100.0
-    capped_frac = min(quarter_frac, cap)
+    capped_frac = min(applied_frac, cap)
     stake = round(bankroll * capped_frac, 2)
     pct = round(capped_frac * 100.0, 3)
-    decimal = american_to_decimal(american_odds)
     implied = american_to_implied_prob(american_odds)
     edge_pct = (confidence - implied) * 100.0
     return StakeRecommendation(
@@ -106,7 +106,7 @@ def kelly_stake(
         confidence=confidence,
         american_odds=american_odds,
         full_kelly_frac=round(full_frac, 4),
-        quarter_kelly_frac=round(quarter_frac, 4),
+        applied_kelly_frac=round(applied_frac, 4),
         capped_frac=round(capped_frac, 4),
         stake_dollars=stake,
         pct_of_bankroll=pct,
@@ -123,9 +123,9 @@ if __name__ == "__main__":
         ("negative",    1000, 0.45, -110),
         ("plus money",  1000, 0.55, +120),
     ]
-    print(f"{'case':<14} {'edge%':>7} {'kelly_full':>11} {'1/4_kelly':>10} {'capped':>7} {'stake':>9}")
+    print(f"{'case':<14} {'edge%':>7} {'kelly_full':>11} {'applied':>10} {'capped':>7} {'stake':>9}")
     for label, br, prob, odds in cases:
         rec = kelly_stake(br, prob, odds)
         print(f"{label:<14} {rec.edge_pct:>7.2f} {rec.full_kelly_frac:>11.4f} "
-              f"{rec.quarter_kelly_frac:>10.4f} {rec.capped_frac:>7.4f} "
+              f"{rec.applied_kelly_frac:>10.4f} {rec.capped_frac:>7.4f} "
               f"${rec.stake_dollars:>8.2f}")

@@ -1,19 +1,19 @@
 """
 Kelly criterion sizing for Play 2 Win.
 
-Defaults are aggressive by design:
-  - Half-Kelly (0.5) as the default fraction.
-  - 15% bankroll ceiling per single bet (raised from the old 5% soft limit).
-  - Negative-EV bets still return $0 — pure math, not a risk control.
-  - Callers can pass full Kelly (1.0) or any fraction they want.
+No soft limits. Defaults are aggressive:
+  - Full Kelly (1.0) as the default fraction.
+  - No hard bankroll percentage ceiling (cap set to 100%).
+  - Negative-EV bets still return $0 — pure math only.
+  - Callers can dial it back if they want; the library itself does not force caution.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 
-KELLY_FRACTION_DEFAULT = 0.5   # half Kelly — aggressive default
-BANKROLL_CAP_PCT_DEFAULT = 15.0  # raised hard ceiling
+KELLY_FRACTION_DEFAULT = 1.0   # full Kelly — no watering down
+BANKROLL_CAP_PCT_DEFAULT = 100.0  # effectively no hard ceiling
 
 
 def american_to_decimal(american_odds: int | float) -> float:
@@ -71,16 +71,15 @@ def kelly_stake(
     kelly_fraction: float = KELLY_FRACTION_DEFAULT,
     bankroll_cap_pct: float = BANKROLL_CAP_PCT_DEFAULT,
 ) -> StakeRecommendation:
-    """Kelly stake sizing with aggressive defaults.
+    """Kelly stake sizing with no soft guardrails.
 
     Args:
         bankroll: current bankroll in dollars
         confidence: model probability of winning, 0..1
         american_odds: best book's offered American odds for this side
-        kelly_fraction: fraction of full Kelly. Default 0.5 (half).
-                        Pass 1.0 for full Kelly.
-        bankroll_cap_pct: ceiling on stake as % of bankroll. Default 15.0.
-                          Pass a higher number or 100 to effectively remove.
+        kelly_fraction: fraction of full Kelly. Default 1.0 (full).
+        bankroll_cap_pct: ceiling on stake as % of bankroll. Default 100.0
+                          (no practical ceiling). Pass lower if you want a soft limit.
 
     Returns:
         StakeRecommendation. If the bet is -EV, stake_dollars == 0.
